@@ -135,8 +135,8 @@ export const getSeminarPanelStaticProps: GetStaticProps = async () => {
     props: {
       website: mainWebsite,
       navData,
-      data: data.data[0],
-      jadwalKegiatan: jadwalKegiatanData,
+      data: data?.data?.[0] ?? null,
+      jadwalKegiatan: jadwalKegiatanData ?? [],
     },
   };
 };
@@ -153,7 +153,7 @@ export const getInactiveSeminarPanelStaticProps: GetStaticProps = async (
     props: {
       website,
       navData,
-      data: data.data[0],
+      data: data?.data?.[0] ?? null,
     },
   };
 };

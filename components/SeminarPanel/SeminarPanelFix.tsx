@@ -32,6 +32,14 @@ export default function SeminarPanelFix({
 
   const [activeTabId, setActiveTabId] = useState("tema-tab");
 
+  if (!seminarPanelData) {
+    return (
+      <div className="min-h-[85vh] flex items-center justify-center">
+        <p className="text-center text-lg">Data seminar panel belum tersedia.</p>
+      </div>
+    );
+  }
+
   const tabsButton: TabButtonProps[] = [
     {
       id: "tema-tab",
