@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { NextRequest } from "next/server";
 import { fetchDataCached } from "./libs/api";
 
+export const runtime = "nodejs";
+
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|static|img|api).*)"],
 };
@@ -14,7 +16,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const apiUrl = `${process.env.NEXT_PUBLIC_URL}/api/website-cache`;
+  const baseUrl =
+    process.env.NEXT_PUBLIC_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+  const apiUrl = `${baseUrl}/api/website-cache`;
 
   try {
     const yearInPath = pathname.split("/")[1];
