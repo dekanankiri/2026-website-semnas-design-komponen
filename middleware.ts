@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
 import { NextRequest } from "next/server";
-import { fetchDataCached } from "./libs/api";
-
-export const runtime = "nodejs";
 
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|static|img|api).*)"],
@@ -11,46 +8,49 @@ export const config = {
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  // Izinkan root
   if (pathname === "/") {
     return NextResponse.next();
   }
 
-  const baseUrl =
-    process.env.NEXT_PUBLIC_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
-  const apiUrl = `${baseUrl}/api/website-cache`;
+  const API_URL = process.env.API_URL;
+  const TOKEN = process.env.API_TOKEN;
+
+  if (!API_URL || !TOKEN) {
+    return NextResponse.next();
+  }
 
   try {
     const yearInPath = pathname.split("/")[1];
 
-    // Jika route dengan tahun
+    // Route dengan tahun (misal /2024/...)
     if (yearInPath && /^\d{4}$/.test(yearInPath)) {
-      const { data: activePaths } = await fetchDataCached(apiUrl, {
-        slug: `active_paths_${yearInPath}`,
-      });
-
-      // Fallback jika data tidak ada
-      if (!activePaths) {
-        return NextResponse.next();
-      }
+      const res = await fetch(
+        `${API_URL}/sections?filters[is_active][$eq]=true&filters[websites][tahun][$eq]=${yearInPath}`,
+        { headers: { Authorization: `Bearer ${TOKEN}` } }
+      );
+      if (!res.ok) return NextResponse.next();
+      const data = await res.json();
+      const activePaths: string[] = data.data
+        .filter((item: any) => item.attributes?.href)
+        .map((item: any) => `/${yearInPath}${item.attributes.href}`);
+      activePaths.push(`/${yearInPath}`);
 
       if (activePaths.includes(pathname)) {
         return NextResponse.next();
       }
-
       return NextResponse.rewrite(new URL("/404", request.url));
     }
 
-    // Route tanpa tahun
-    const { websiteMain, activePathsMain } = await fetchDataCached(apiUrl, {
-      slug: `main`,
-    });
+    // Route utama (tanpa tahun)
+    const websiteRes = await fetch(
+      `${API_URL}/websites?filters[tahun][$eq]=2026&populate[1]=palet_warna&populate[2]=beranda_sections&populate[3]=logo`,
+      { headers: { Authorization: `Bearer ${TOKEN}` } }
+    );
+    if (!websiteRes.ok) return NextResponse.next();
+    const websiteData = await websiteRes.json();
+    const websiteMain = websiteData.data?.[0];
 
-    // Fallback jika data NULL atau API return 404
-    if (!websiteMain || !activePathsMain) {
-      return NextResponse.next();
-    }
+    if (!websiteMain) return NextResponse.next();
 
     const releaseDate = new Date(websiteMain.attributes.tanggal_release);
     const currentDate = new Date();
@@ -59,6 +59,18 @@ export async function middleware(request: NextRequest) {
       if (currentDate < releaseDate) {
         return NextResponse.redirect(new URL("/coming-soon", request.url));
       }
+
+      const sectionsRes = await fetch(
+        `${API_URL}/sections?filters[is_active][$eq]=true&filters[websites][tahun][$eq]=2026`,
+        { headers: { Authorization: `Bearer ${TOKEN}` } }
+      );
+      if (!sectionsRes.ok) return NextResponse.next();
+      const sectionsData = await sectionsRes.json();
+      const activePathsMain: string[] = sectionsData.data
+        .filter((item: any) => item.attributes?.href)
+        .map((item: any) => item.attributes.href as string);
+      activePathsMain.push("/");
+
       if (activePathsMain.includes(pathname)) {
         return NextResponse.next();
       }
@@ -70,7 +82,6 @@ export async function middleware(request: NextRequest) {
       return NextResponse.next();
     }
   } catch (error) {
-    console.error("Error in middleware:", error);
-    return NextResponse.next(); // Jangan redirect 404 saat error
+    return NextResponse.next();
   }
 }
